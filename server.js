@@ -3,6 +3,19 @@ const express = require('express');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// In-memory storage cho codes (production nên dùng Redis)
+const codeStorage = new Map();
+
+// Auto-cleanup codes sau 5 phút
+setInterval(() => {
+  const now = Date.now();
+  for (const [sessionId, data] of codeStorage.entries()) {
+    if (now - data.timestamp > 5 * 60 * 1000) { // 5 phút
+      codeStorage.delete(sessionId);
+    }
+  }
+}, 60000); // Check mỗi phút
+
 // Enable CORS
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -25,14 +38,43 @@ app.get('/', (req, res) => {
       <p style="margin-top: 20px; font-size: 14px; opacity: 0.7;">
         Plants vs Zombies - Discord Login Handler
       </p>
+      <p style="margin-top: 10px; font-size: 12px; opacity: 0.5;">
+        Active sessions: ${codeStorage.size}
+      </p>
     </body>
     </html>
   `);
 });
 
+// API: Lấy code bằng session ID
+app.get('/api/get-code/:sessionId', (req, res) => {
+  const { sessionId } = req.params;
+  
+  if (!sessionId) {
+    return res.status(400).json({ error: 'Missing session ID' });
+  }
+
+  const data = codeStorage.get(sessionId);
+  
+  if (data) {
+    // Xóa code sau khi lấy (one-time use)
+    codeStorage.delete(sessionId);
+    return res.json({ 
+      success: true, 
+      code: data.code,
+      timestamp: data.timestamp
+    });
+  } else {
+    return res.json({ 
+      success: false, 
+      message: 'No code found or expired' 
+    });
+  }
+});
+
 // Callback endpoint
 app.get('/callback', (req, res) => {
-  const { code, error, error_description } = req.query;
+  const { code, error, error_description, state } = req.query;
 
   if (error) {
     res.status(400).send(`
@@ -69,11 +111,18 @@ app.get('/callback', (req, res) => {
     return;
   }
 
-  // Hiển thị trang loading với code
+  // Lưu code vào storage với session ID (từ state parameter)
+  const sessionId = state || 'default';
+  codeStorage.set(sessionId, {
+    code: code,
+    timestamp: Date.now()
+  });
+
+  // Hiển thị trang success
   res.status(200).send(`
     <html>
     <head>
-      <title>Discord Login - Processing</title>
+      <title>Discord Login - Success</title>
       <meta charset="utf-8">
       <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -92,99 +141,54 @@ app.get('/callback', (req, res) => {
           max-width: 600px;
           padding: 20px;
         }
-        .spinner {
-          width: 60px;
-          height: 60px;
+        .success-icon {
+          width: 80px;
+          height: 80px;
           margin: 0 auto 30px;
-          border: 6px solid rgba(255,255,255,0.3);
-          border-top-color: white;
+          background: rgba(76, 175, 80, 0.3);
           border-radius: 50%;
-          animation: spin 1s linear infinite;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          animation: bounce 0.6s ease-in-out;
+        }
+        .success-icon svg {
+          width: 40px;
+          height: 40px;
+          stroke: #4CAF50;
+          stroke-width: 4;
+          fill: none;
+          stroke-linecap: round;
         }
         h1 { font-size: 36px; margin-bottom: 20px; }
-        p { font-size: 18px; opacity: 0.9; }
-        .code-box {
-          margin-top: 30px;
-          padding: 20px;
-          background: rgba(0,0,0,0.3);
-          border-radius: 10px;
-          font-family: 'Courier New', monospace;
-          font-size: 14px;
-          word-break: break-all;
-          cursor: pointer;
-          transition: background 0.3s;
-        }
-        .code-box:hover {
-          background: rgba(0,0,0,0.5);
-        }
-        .copy-btn {
-          margin-top: 15px;
-          padding: 10px 20px;
-          background: #4CAF50;
-          border: none;
-          border-radius: 5px;
-          color: white;
-          font-size: 16px;
-          cursor: pointer;
-          transition: background 0.3s;
-        }
-        .copy-btn:hover {
-          background: #45a049;
-        }
-        .copy-btn:active {
-          transform: scale(0.95);
-        }
+        p { font-size: 18px; opacity: 0.9; margin-top: 10px; }
+        .checkmark { font-size: 60px; }
         @keyframes fadeIn {
           from { opacity: 0; transform: translateY(20px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        @keyframes spin {
-          to { transform: rotate(360deg); }
+        @keyframes bounce {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.1); }
         }
       </style>
     </head>
     <body>
       <div class="container">
-        <div class="spinner"></div>
-        <h1>⏳ Đang xử lý...</h1>
-        <p>Game đang xác thực với Discord...</p>
-        <div class="code-box" onclick="copyCode()">
-          <strong>Authorization Code:</strong><br>
-          <span id="code">${code}</span>
+        <div class="success-icon">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
         </div>
-        <button class="copy-btn" onclick="copyCode()">📋 Copy Code</button>
-        <p style="margin-top: 20px; font-size: 14px; opacity: 0.7;">
-          Click vào code hoặc nút Copy để sao chép.<br>
-          Trang này sẽ tự động đóng sau 10 giây.
+        <h1>✅ Đăng nhập thành công!</h1>
+        <p>Game đang xử lý...</p>
+        <p style="margin-top: 30px; font-size: 14px; opacity: 0.7;">
+          Trang này sẽ tự động đóng sau 5 giây.<br>
+          Bạn có thể đóng tab này.
         </p>
       </div>
       <script>
-        const code = '${code}';
-        
-        function copyCode() {
-          navigator.clipboard.writeText(code).then(() => {
-            const btn = document.querySelector('.copy-btn');
-            btn.textContent = '✅ Đã copy!';
-            btn.style.background = '#2196F3';
-            setTimeout(() => {
-              btn.textContent = '📋 Copy Code';
-              btn.style.background = '#4CAF50';
-            }, 2000);
-          }).catch(err => {
-            alert('Code: ' + code);
-          });
-        }
-        
-        // Gửi code về game qua localStorage (nếu có)
-        try {
-          localStorage.setItem('discord_code', code);
-          localStorage.setItem('discord_code_time', Date.now());
-        } catch(e) {}
-        
-        // Tự động đóng sau 10 giây
         setTimeout(function() { 
           window.close(); 
-        }, 10000);
+        }, 5000);
       </script>
     </body>
     </html>
@@ -193,7 +197,11 @@ app.get('/callback', (req, res) => {
 
 // Health check endpoint
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({ 
+    status: 'ok', 
+    timestamp: new Date().toISOString(),
+    activeSessions: codeStorage.size
+  });
 });
 
 // Start server
