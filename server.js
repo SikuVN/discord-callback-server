@@ -285,36 +285,6 @@ app.get('/callback', async (req, res) => {
     </html>
   `);
 });
-          100% { transform: scale(1) rotate(0deg); }
-        }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="success-icon">
-          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        </div>
-        <div class="avatar-container">
-          <img src="${avatarUrl}" alt="Discord Avatar" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
-        </div>
-        <div class="username">${username}</div>
-        <h1>✅ Đăng nhập thành công!</h1>
-        <p>Chào mừng đến với Plants vs Zombies!</p>
-        <p style="margin-top: 30px; font-size: 14px; opacity: 0.7;">
-          Game đang xử lý...<br>
-          Trang này sẽ tự động đóng sau 5 giây.<br>
-          Bạn có thể đóng tab này.
-        </p>
-      </div>
-      <script>
-        setTimeout(function() { 
-          window.close(); 
-        }, 5000);
-      </script>
-    </body>
-    </html>
-  `);
-});
 
 // Health check endpoint
 app.get('/health', (req, res) => {
