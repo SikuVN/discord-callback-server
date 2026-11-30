@@ -119,46 +119,9 @@ app.get('/callback', async (req, res) => {
     timestamp: Date.now()
   });
 
-  // Thử lấy user info từ Discord API (optional - nếu thất bại thì vẫn hiển thị trang success)
-  let username = 'Player';
-  let avatarUrl = 'https://cdn.discordapp.com/embed/avatars/0.png';
-  let discriminator = '';
+  console.log(`✅ Code saved for session: ${sessionId}`);
 
-  try {
-    // Exchange code for token
-    const params = new URLSearchParams();
-    params.append('client_id', '1576318967323299870');
-    params.append('client_secret', 'hzfTFWc_N6qUy242FfjvrvcVsqDMXmH8');
-    params.append('grant_type', 'authorization_code');
-    params.append('code', code);
-    params.append('redirect_uri', 'https://discord-callback-server.onrender.com/callback');
-
-    const tokenResponse = await axios.post('https://discord.com/api/oauth2/token', params, {
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-    });
-
-    const accessToken = tokenResponse.data.access_token;
-
-    // Get user info
-    const userResponse = await axios.get('https://discord.com/api/users/@me', {
-      headers: { 'Authorization': `Bearer ${accessToken}` }
-    });
-
-    const user = userResponse.data;
-    username = user.username;
-    discriminator = user.discriminator !== '0' ? `#${user.discriminator}` : '';
-    
-    if (user.avatar) {
-      avatarUrl = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128`;
-    }
-
-    console.log(`✅ User logged in: ${username}${discriminator}`);
-  } catch (err) {
-    console.error('❌ Failed to fetch user info:', err.message);
-    // Continue anyway - sẽ dùng default avatar
-  }
-
-  // Hiển thị trang success với avatar
+  // Hiển thị trang success đơn giản (không fetch user info)
   res.status(200).send(`
     <html>
     <head>
@@ -200,27 +163,6 @@ app.get('/callback', async (req, res) => {
           fill: none;
           stroke-linecap: round;
         }
-        .avatar-container {
-          width: 120px;
-          height: 120px;
-          margin: 20px auto;
-          border-radius: 50%;
-          overflow: hidden;
-          border: 5px solid rgba(255,255,255,0.4);
-          box-shadow: 0 8px 32px rgba(0,0,0,0.3);
-          animation: avatarZoom 0.8s ease-in-out;
-        }
-        .avatar-container img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-        }
-        .username {
-          font-size: 32px;
-          font-weight: bold;
-          margin: 15px 0;
-          text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
-        }
         h1 { 
           font-size: 48px; 
           margin: 20px 0;
@@ -249,11 +191,6 @@ app.get('/callback', async (req, res) => {
           50% { transform: scale(0.9); }
           70% { transform: scale(1.1); }
         }
-        @keyframes avatarZoom {
-          0% { transform: scale(0) rotate(-180deg); }
-          50% { transform: scale(1.15) rotate(10deg); }
-          100% { transform: scale(1) rotate(0deg); }
-        }
       </style>
     </head>
     <body>
@@ -264,15 +201,9 @@ app.get('/callback', async (req, res) => {
           </svg>
         </div>
         
-        <div class="avatar-container">
-          <img src="${avatarUrl}" alt="Discord Avatar" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
-        </div>
-        
-        <div class="username">${username}${discriminator}</div>
-        
         <h1>✅ Đăng nhập thành công!</h1>
         <div class="pvz-text">🌻 Plants vs Zombies 🧟</div>
-        <p>Chào mừng bạn quay lại!</p>
+        <p>Game đang tải thông tin của bạn...</p>
         <p style="margin-top: 30px; font-size: 16px; opacity: 0.7;">
           Trang này sẽ tự động đóng sau 5 giây.<br>
           Bạn có thể đóng tab này ngay.
