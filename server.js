@@ -74,45 +74,6 @@ app.get('/api/get-code/:sessionId', (req, res) => {
 });
 
 // Callback endpoint
-app.get('/callback', (req, res) => {
-  const { code, error, error_description, state } = req.query;
-
-  if (error) {
-    res.status(400).send(`
-      <html>
-      <head>
-        <title>Login Failed</title>
-        <meta charset="utf-8">
-      </head>
-      <body style="font-family: 'Comic Sans MS', cursive, sans-serif; text-align: center; padding-top: 100px; background: #ff5252; color: white; min-height: 100vh;">
-        <h1>❌ Đăng nhập thất bại</h1>
-        <p>${error_description || error}</p>
-        <p style="margin-top: 20px; font-size: 14px;">
-          <a href="/" style="color: white;">← Quay lại trang chủ</a>
-        </p>
-      </body>
-      </html>
-    `);
-    return;
-  }
-
-  if (!code) {
-    res.status(400).send(`
-      <html>
-      <head>
-        <title>Missing Code</title>
-        <meta charset="utf-8">
-      </head>
-      <body style="font-family: 'Comic Sans MS', cursive, sans-serif; text-align: center; padding-top: 100px; background: #ff9800; color: white; min-height: 100vh;">
-        <h1>⚠️ Thiếu authorization code</h1>
-        <p>Vui lòng thử lại từ game.</p>
-      </body>
-      </html>
-    `);
-    return;
-  }
-
-// Callback endpoint
 app.get('/callback', async (req, res) => {
   const { code, error, error_description, state } = req.query;
 
